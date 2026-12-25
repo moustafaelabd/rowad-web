@@ -57,6 +57,13 @@ app.get("/cart", (req, res) => {
 });
 
 // Static files (public folder: uploads, etc.)
+// منع تحميل ملفات السيرفر
+app.use((req, res, next) => {
+  const p = path.posix.normalize(decodeURIComponent(req.path));
+  const blocked = /^\/(models|routes|controllers|config|middlewares?|node_modules)(\/|$)|^\/(server\.js|fix-admin\.js|package(-lock)?\.json)$|\.(sqlite3?|db|sql|log|bak)$/i;
+  return blocked.test(p) ? res.sendStatus(404) : next();
+});
+
 app.use(express.static(path.join(__dirname, "public")));
 app.use(express.static(path.join(__dirname))); // يخدم أي ملف في الجذر زي admin.css
 

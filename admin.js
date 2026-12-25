@@ -202,7 +202,18 @@ const API_BASE = "https://rowad-web.onrender.com";
     }, 3000);
   }
 
-  async function apiRequest(path, options) {
+  async function apiRequest(path, options = {}) {
+    const buttons = options.method && options.method !== "GET"
+      ? document.querySelectorAll('button[type="submit"]') : [];
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      return await sendRequest(path, options);
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+
+  async function sendRequest(path, options) {
     options = options || {};
 
     const res = await fetch(API_BASE + path, {
@@ -299,7 +310,8 @@ function showDashboard() {
     loadArticles(1);
     loadProjects(); 
     loadServices(); 
-    loadHeroSlides();   
+    loadHeroSlides();
+    loadSettings();   
    loadSettings();
 }
 
@@ -366,6 +378,7 @@ function showDashboard() {
       state.categories = Array.isArray(data) ? data : data.categories || data.data || [];
 
       renderCategoriesGrid();
+      if (state.products.length) renderProductsTable();
       fillSelect(el.productCategory, state.categories);
     } catch (err) {
       showToast(err.message, "error");
@@ -428,6 +441,7 @@ function showDashboard() {
     const cat = state.categories.find((c) => String(c.id) === String(id));
     if (!cat) return;
 
+    resetCategoryForm();
     state.editingCategoryId = id;
     el.categoryId.value = id;
     el.categoryName.value = cat.name || "";
@@ -672,6 +686,7 @@ function showDashboard() {
       return;
     }
 
+    resetProductForm();
     state.editingProductId = id;
 
     el.productId.value = id;
@@ -916,7 +931,10 @@ function showDashboard() {
     el.articlesPagination.appendChild(next);
   }
 
+  let slugTouchedManually = false;
+
   function resetArticleForm() {
+    slugTouchedManually = false;
     state.editingArticleId = null;
     el.articleForm.reset();
     el.articleId.value = "";
@@ -952,7 +970,9 @@ function showDashboard() {
       return;
     }
 
+    resetArticleForm();
     state.editingArticleId = id;
+    slugTouchedManually = true;
 
     el.articleId.value = id;
     el.articleTitle.value = article.title || "";
@@ -1012,7 +1032,7 @@ function showDashboard() {
 
   /* توليد الـ slug تلقائياً من العنوان (إلا لو المستخدم عدّله يدوياً) */
   if (el.articleTitle && el.articleSlug) {
-    let slugTouchedManually = false;
+    
 
     el.articleSlug.addEventListener("input", function () {
       slugTouchedManually = true;
@@ -1205,6 +1225,7 @@ function showDashboard() {
     const project = state.projects.find((p) => String(p.id) === String(id));
     if (!project) return;
 
+    resetProjectForm();
     state.editingProjectId = id;
     elProjects.projectId.value = id;
     elProjects.projectTitle.value = project.title || "";
@@ -1394,6 +1415,7 @@ function showDashboard() {
     const service = state.services.find((s) => String(s.id) === String(id));
     if (!service) return;
 
+    resetServiceForm();
     state.editingServiceId = id;
     elServices.serviceId.value = id;
     elServices.serviceTitle.value = service.title || "";
@@ -1528,6 +1550,7 @@ async function loadSettings() {
     elSettings.instagram.value = data.instagram || "";
     elSettings.twitter.value = data.twitter || "";
     elSettings.linkedin.value = data.linkedin || "";
+    elSettings.form.dataset.loaded = "1";
 
     if (data.logo) {
       elSettings.logoPreview.src = resolveImage(data.logo);
@@ -1557,6 +1580,10 @@ if (elSettings.form) {
     e.preventDefault();
 
     elSettings.error.textContent = "";
+    if (!elSettings.form.dataset.loaded) {
+      elSettings.error.textContent = "الإعدادات لسه ما اتحمّلتش، اعمل تحديث للصفحة";
+      return;
+    }
 
     const formData = new FormData();
     formData.append("siteName", elSettings.siteName.value.trim());
@@ -1583,6 +1610,8 @@ if (elSettings.form) {
       });
 
       showToast("تم حفظ الإعدادات بنجاح");
+      elSettings.logo.value = "";
+      loadSettings();
     } catch (err) {
       elSettings.error.textContent = err.message;
     }
@@ -1700,7 +1729,8 @@ function openEditHeroSlide(id) {
   const slide = state.heroSlides.find((s) => String(s.id) === String(id));
   if (!slide) return;
 
-  state.editingHeroSlideId = id;
+  resetHeroSlideForm();
+    state.editingHeroSlideId = id;
 
   elHero.id.value = id;
   elHero.label.value = slide.label || "";
